@@ -1,82 +1,30 @@
-# Store publishing
+# Distribution
 
-Notes and ready-to-paste texts for addons.mozilla.org (AMO) and the Chrome Web
-Store. Build the packages first:
+Build the release archives locally.
 
 ```bash
 npm ci
 npm run package
 ```
 
-This writes `dist/no-spoiler-firefox-<version>.zip` and
-`dist/no-spoiler-chrome-<version>.zip`. A tagged release on GitHub has the
-same files attached.
+The build writes `dist/no-spoilers-plus-<version>-unsigned.xpi` and `dist/no-spoiler-firefox-<version>.zip` with identical contents, plus `dist/no-spoiler-chrome-<version>.zip`. The Gecko build includes the PiP Experiment and uses the ID `no-spoilers-plus@local.invalid`. See the [README](../README.md#installation) for installation and updates.
 
-## Firefox (addons.mozilla.org)
+## Firefox and Zen
 
-Existing listing: <https://addons.mozilla.org/firefox/addon/no-spoilers-youtube/>.
-The Gecko ID `{d27fe5e6-f507-492e-b030-1a17debff539}` is unchanged, so the new
-version is an update of that listing.
-
-1. Developer Hub → *My Add-ons* → *No Spoilers: Youtube* → *Upload New Version*.
-2. Upload `no-spoiler-firefox-<version>.zip`, platforms *Firefox* (desktop).
-3. *Do you need to submit source code?* → **No**. The package contains the
-   source as it is in the repository; nothing is minified, bundled or
-   transpiled. `core/platforms.generated.js` is plain, readable data generated
-   from `src/platforms/*/platform.json`.
-4. Release notes: copy the version's section from `CHANGELOG.md`.
-5. Afterwards, in *Edit Product Page*: the manifest name is now *No Spoilers*;
-   check that the listing name, summary and description match (see texts
-   below). Screenshots: see [Graphics](#graphics).
-
-Data collection: the manifest declares `data_collection_permissions: none`.
+The full Gecko build needs Mozilla-privileged signing for permanent installation with default browser security settings. AMO’s regular listed and unlisted channels cannot sign it. The privileged lint mode also expects the `mozillaAddons` permission for privileged manifest fields. The local package leaves that additional permission out. The [Mozilla signing documentation](https://source.firefox.dev/docs/toolkit/components/extensions/webextensions/basics.html#adding-experimental-apis-in-privileged-extensions) describes the separate pipeline. The existing AMO listing is for upstream No Spoilers and uses a different ID.
 
 ## Chrome Web Store
 
-Listing: <https://chromewebstore.google.com/detail/hmklilohlfdjlhpmdlidpfklabdopahk> (item ID `hmklilohlfdjlhpmdlidpfklabdopahk`, the value for the `CWS_EXTENSION_ID` secret).
+Use a listing you control for No Spoilers+. The [upstream Chrome Web Store item](https://chromewebstore.google.com/detail/hmklilohlfdjlhpmdlidpfklabdopahk) belongs to the original No Spoilers release channel.
 
-1. Register at <https://chrome.google.com/webstore/devconsole> (one-time
-   registration fee).
-2. *New item* → upload `no-spoiler-chrome-<version>.zip`.
-3. *Store listing*: texts below, category *Productivity* (or *Entertainment*),
-   language English.
-4. Graphics: the 128 px icon is in the package (`icons/on-128.png`). The store
-   needs at least one screenshot of 1280×800 or 640×400 px, and a small promo
-   tile of 440×280 px: `docs/store/promo-small-440x280.png`. See
-   [Graphics](#graphics).
-5. *Privacy practices*: single purpose and permission justifications below;
-   data usage: no data collected; privacy policy URL:
-   `https://github.com/0skater0/no-spoiler/blob/master/PRIVACY.md`.
-6. Submit for review.
+1. Create a new item in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) and upload `no-spoiler-chrome-<version>.zip`.
+2. Fill in the listing and use a privacy policy URL you control. [PRIVACY.md](../PRIVACY.md) describes the shipped extension.
+3. Add screenshots of the released UI and use the package’s `icons/on-128.png` for the icon. Existing assets are listed under [Graphics](#graphics).
+4. For subsequent updates, use the same listing and a higher manifest version.
 
-## Automatic submission from the release workflow
+### Optional upload script
 
-Pushing a tag `vX.Y.Z` builds both packages, creates the GitHub release and,
-if the secrets below exist, submits the new version to both stores. Without
-the secrets these steps are skipped and you upload by hand as described above.
-Add the secrets under *Settings → Secrets and variables → Actions → New
-repository secret*.
-
-Both stores still review every version; the workflow only submits it.
-
-Each store has its own job. If one upload fails, the other store still gets
-the version, and *Re-run failed jobs* repeats only the store that failed. The
-built packages are kept for 7 days; after that, push a fixed tag or upload by
-hand.
-
-### Firefox
-
-1. AMO Developer Hub → *Tools* → *Manage API Keys* → generate credentials.
-2. Secrets: `AMO_JWT_ISSUER` (the "JWT issuer") and `AMO_JWT_SECRET` (the
-   "JWT secret").
-
-The workflow runs `scripts/publish-firefox.mjs` (`web-ext sign --channel
-listed`) with the changelog section as release notes, and does not wait for
-the review. If the screenshots changed since the previous tag, it then runs
-`scripts/sync-amo-previews.mjs` with the same credentials (see
-[Graphics](#graphics)).
-
-### Chrome
+`scripts/publish-chrome.mjs` uploads to an existing Chrome Web Store item and submits it for review. Use the credentials and item ID for your own listing. The package build is local and independent of this script.
 
 The item has to exist first: create it once by hand (see above). Then:
 
@@ -104,67 +52,18 @@ The item has to exist first: create it once by hand (see above). Then:
 5. Secrets: `CWS_EXTENSION_ID`, `CWS_PUBLISHER_ID`, `CWS_CLIENT_ID`,
    `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`.
 
-The workflow runs `scripts/publish-chrome.mjs`: upload through the Chrome Web
-Store API v2, then submit for review. The API cannot change listing images;
-screenshots stay a manual step (see [Graphics](#graphics)).
-
-These steps follow the Chrome Web Store API documentation as of 2026; if
-Google changed the console, its current guide wins.
-
 ## Texts
 
 ### Name
 
 ```
-No Spoilers
+No Spoilers+
 ```
 
-### Summary (AMO ≤ 250 characters; Chrome takes the manifest description)
+### Summary
 
 ```
 Hide spoilers on YouTube, Twitch and Kick: video time, progress bars, durations, chat, titles and recommendations. Choose what you want to see, and jump through videos without seeing where you are.
-```
-
-### Description, AMO (Markdown)
-
-```
-Watch sports, esports and long streams **without knowing how they end**.
-
-No Spoilers hides what gives the result away, and lets you decide what else you want to see. Everything is switched per site in the toolbar popup and takes effect immediately, without reloading the page.
-
-**YouTube**
-
-- Current time, duration and progress bar in the player
-- Durations and watch progress on thumbnails
-- Comments, description and chapters, recommendations, live chat
-- End screen and end cards, autoplay
-- Optional: video titles, including the browser tab
-
-**Twitch**
-
-- Time and seek bar in the player, seek preview
-- Lengths of videos and clips, watch progress, blurred thumbnails
-- Chat on videos and live streams (collapsed with Twitch's own button)
-- End-of-video recommendations, stream uptime
-- Optional: titles, category, tags, streamer avatar and name, home page carousel, sidebar recommendations
-
-**Kick**
-
-- Time, seek bar and seek preview in the player, stream uptime
-- Lengths of videos and clips, blurred thumbnails, clip previews on hover
-- Chat replay on videos (collapsed with Kick's own button)
-- Optional: start live streams from the beginning, titles, category, tags, streamer avatar and name, home page carousel, sidebar recommendations
-
-**Jump buttons**
-
-Jump back and forward without seeing where you are: buttons next to play and in the middle of the video. You choose the jump sizes.
-
-**Good to know**
-
-- The whole protection switches on and off with one click on the icon or with `Ctrl+Alt+U`.
-- You choose the sites: the add-on runs only on the sites you allowed (YouTube, Twitch, Kick).
-- No data collection, no network requests.
-- Open source: [github.com/0skater0/no-spoiler](https://github.com/0skater0/no-spoiler)
 ```
 
 ### Description, Chrome (plain text, no Markdown)
@@ -172,7 +71,7 @@ Jump back and forward without seeing where you are: buttons next to play and in 
 ```
 Watch sports, esports and long streams without knowing how they end.
 
-No Spoilers hides what gives the result away, and lets you decide what else you want to see. Everything is switched per site in the toolbar popup and takes effect immediately, without reloading the page.
+No Spoilers+ lets you choose which spoiler-prone elements to hide. Everything is switched per site in the toolbar popup and takes effect immediately, without reloading the page.
 
 YOUTUBE
 • Current time, duration and progress bar in the player
@@ -201,7 +100,7 @@ GOOD TO KNOW
 • The whole protection switches on and off with one click on the icon or with Alt+Shift+U.
 • You choose the sites: the extension runs only on the sites you allowed (YouTube, Twitch, Kick).
 • No data collection, no network requests.
-• Open source: https://github.com/0skater0/no-spoiler
+• Based on No Spoilers by 0skater0.
 ```
 
 ### Single purpose (Chrome)
@@ -220,10 +119,6 @@ Hides spoiler-prone page elements (video time, progress bars, durations, chat, t
   ```
   Registers the content script of a site (YouTube, Twitch, Kick) after the user granted the optional access to it, and applies the extension to tabs that were already open.
   ```
-- `activeTab`:
-  ```
-  The popup reads the current tab's address to show that site's settings first.
-  ```
 - Host permissions:
   ```
   The extension requests no host permissions at install time. Access to *://*.youtube.com/*, https://*.twitch.tv/*, https://kick.com/* and https://*.kick.com/* is optional and requested only when the user enables that site; the content script then hides elements on its pages.
@@ -232,7 +127,7 @@ Hides spoiler-prone page elements (video time, progress bars, durations, chat, t
 
 ### Graphics
 
-All in `docs/store/`. The popup and settings page in them are screenshots of the real extension UI:
+The files in `docs/store/` include images from the upstream listing. Use current release screenshots when preparing a No Spoilers+ listing.
 
 | File | Use |
 |---|---|
@@ -257,66 +152,13 @@ and both promo tiles from `scripts/store/` (layout and texts in
 `templates.mjs`, sizes and stored settings in `params.json`, font Inter under
 the SIL Open Font License in `fonts/`). The list of sites in the texts comes
 from the `label` and `order` of `src/platforms/*/platform.json`; if it gets too
-long for a line, the line shrinks a little and then wraps. Commit the result:
-the release takes the images from the tag and does not render them in CI,
-because the rendering differs slightly between machines. On one machine the
-output is byte-for-byte reproducible.
+long for a line, the line shrinks a little and then wraps.
 
 Only `screenshot-2` is made by hand. Screenshots of the real
 sites (YouTube, Twitch, Kick) have to be taken by hand too; resize them to 1280×800
 without transparency and add a caption to `captions.json`. The file name order
 is the display order.
 
-#### Getting the screenshots into the stores
+#### Uploading screenshots
 
-On each release tag, the workflow compares `docs/store/screenshot-*.png` and
-`captions.json` with the previous tag (the first tag always counts as
-changed). The release always has `docs/store/*.png` attached.
-
-- **AMO, automatic:** if they changed, `scripts/sync-amo-previews.mjs` uploads
-  all screenshots in file order with position and caption, then deletes the
-  previous ones, so the listing never runs empty. AMO resizes each upload in
-  a background task that saves the whole preview and so overwrites a caption
-  set before it ends; the script therefore waits until the listing reports
-  the image sizes of the new preview (at most 3 minutes), then sets position
-  and caption and reads them back. The listing screenshots
-  change with the tag, so the store shows them while the new version is
-  still in the AMO review. If an upload or PATCH request fails, a resize
-  does not finish in time, or a new preview vanishes from the listing or
-  still has a wrong position after a second PATCH, the script removes the
-  previews it already created, since such a set is not trustworthy. If only
-  the caption still does not stick after a second PATCH, the new images
-  stay: the script finishes the sync, deletes the old previews and then
-  fails with the previews whose caption is wrong, to be fixed with the
-  *captions-only* repair below. If only deleting the old ones fails, the
-  new set stays and the old ones remain next to it. AMO allows 3 writes per
-  minute, 10 per hour and 24 per day per user, shared with the version
-  submission; a request rejected by one window still counts in the others.
-  A sync makes 6 writes, up to 9 when captions have to be set again, plus
-  one DELETE per old preview (9 to 12 with three old ones), so after a
-  release it usually takes a little over an hour: the script logs and
-  waits the time AMO names, which can exceed an hour when the daily window
-  is full. It fails at once when a wait would end after the 170-minute
-  budget, so the warning comes before the 180-minute step
-  timeout. It also gives up after six throttled retries of one request. After a
-  throttle failure the rollback usually fails too and leaves new previews
-  next to the old ones; the repair run replaces all of them. A release and
-  a failed sync use up much of the daily limit, so start the repair at
-  least 24 hours after the failed run: an earlier one waits for writes to
-  leave the daily window and can run out of budget. A
-  failure leaves a warning in the run and a note in the run summary; the
-  release goes on.
-  To repair, run the workflow *Sync AMO screenshots* (*Actions* tab, *Run
-  workflow*, choose the release tag, or `master` while its screenshots are
-  those of the release): it replaces all previews on the listing with the
-  ones of that ref, *dry-run* only prints the plan. If only captions are
-  wrong, *captions-only* keeps the images: it pairs the previews in listing
-  order, which AMO sorts by position, with the screenshots in file order,
-  refuses to write when the counts differ, and patches only the previews
-  whose English caption or position differs, one write each, two if the caption has to be
-  set again. Locally
-  the same works with the AMO credentials in `AMO_JWT_ISSUER` and
-  `AMO_JWT_SECRET`: `node scripts/sync-amo-previews.mjs [--captions-only] [--dry-run]`.
-- **Chrome, manual:** if they changed, the run summary says so. Replace the
-  screenshots in the developer dashboard under *Store listing* with the files
-  from the release or from `docs/store/`.
+Add the current screenshots under **Store listing** in the Chrome developer dashboard. [Chrome Web Store publishing guide](https://developer.chrome.com/docs/webstore/publish)

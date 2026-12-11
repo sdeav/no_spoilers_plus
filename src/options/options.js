@@ -1,4 +1,4 @@
-/* Options page ("All settings"): every platform, keyboard shortcut. */
+/* Options page: website protection, keyboard shortcut and native PiP. */
 "use strict";
 
 (function (root) {
@@ -113,12 +113,63 @@
     return NS.platforms.map((p) => ui.platformSection(p, state, access[p.id], { collapsible: false, showReset: true }));
   }
 
+  function mountPiP() {
+    const nativeBox = document.getElementById("native-spoiler");
+    const nativeStatus = document.getElementById("native-status");
+    const seekStatus = document.getElementById("seek-status");
+    const fields = document.getElementById("seek-fields");
+    const intervals = [...fields.querySelectorAll("input")];
+    const native = ui.pipToggle("nativeSpoilerProtection", "Hide the native PiP timeline and timestamp", nativeStatus);
+    const enhanced = ui.pipToggle("enhancedSeek", "Enable enhanced seek controls", seekStatus);
+    const nativeInput = native.querySelector("input");
+    const enhancedInput = enhanced.querySelector("input");
+
+    nativeBox.append(native);
+    nativeBox.hidden = false;
+    nativeStatus.hidden = false;
+    document.getElementById("enhanced-seek").append(enhanced);
+    document.getElementById("pip-settings").hidden = false;
+
+    let savedIntervals;
+    ui.watchPiP(({ nativeSpoilerProtection, enhancedSeek, seekIntervals }) => {
+      nativeInput.checked = nativeSpoilerProtection;
+      enhancedInput.checked = enhancedSeek;
+      nativeInput.disabled = enhancedInput.disabled = false;
+      fields.disabled = false;
+      const serialized = seekIntervals.join(",");
+      if (serialized !== savedIntervals) {
+        intervals.forEach((input, index) => { input.value = seekIntervals[index] ?? ""; });
+        savedIntervals = serialized;
+      }
+    }, seekStatus);
+
+    document.getElementById("seek-settings").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const values = intervals.filter((input) => input.value !== "").map((input) => input.valueAsNumber);
+      if (!values.length || new Set(values).size !== values.length ||
+          !values.every((value) => Number.isSafeInteger(value) && value > 0)) {
+        seekStatus.textContent = "Enter one to three distinct positive whole seconds.";
+        return;
+      }
+      fields.disabled = true;
+      try {
+        await api.pipEnhancer.updateSettings({ seekIntervals: values });
+        seekStatus.textContent = "Intervals saved.";
+      } catch (error) {
+        seekStatus.textContent = error.message;
+      } finally {
+        fields.disabled = false;
+      }
+    });
+  }
+
   async function main() {
     if (location.hash === "#welcome") document.getElementById("welcome").hidden = false;
     document.getElementById("version").textContent = `Version ${api.runtime.getManifest().version}`;
     renderShortcut();
-    await ui.mount(document.getElementById("content"), render);
+    if (api.pipEnhancer) mountPiP();
+    await ui.mount(document.getElementById("site-settings"), render);
   }
 
-  if (typeof document !== "undefined" && document.getElementById("content")) main();
+  if (typeof document !== "undefined" && document.getElementById("site-settings")) main();
 })(globalThis);

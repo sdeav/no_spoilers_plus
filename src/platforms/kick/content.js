@@ -378,8 +378,7 @@
     const doc = event.currentTarget;
     if (root.NoSpoiler !== NS || NS.isContextInvalid()) {
       // A newer copy of this script took over, or the extension is gone.
-      for (const type of LIVE_MEDIA_EVENTS) doc.removeEventListener(type, onMediaEvent, true);
-      uncover();
+      stopLiveStart();
       return;
     }
     const video = event.target;
@@ -423,7 +422,18 @@
 
   /* -------------------------------- hook ------------------------------- */
 
+  function stopLiveStart() {
+    const doc = live.listening;
+    for (const type of LIVE_MEDIA_EVENTS) doc?.removeEventListener(type, onMediaEvent, true);
+    doc?.defaultView?.removeEventListener("pagehide", onPageHide);
+    live.listening = null;
+    live.ctx = null;
+    live.load = null;
+    uncover();
+  }
+
   NS.definePlatform("kick", {
+    stop: stopLiveStart,
     update(ctx) {
       const doc = ctx.document;
       const html = doc.documentElement;

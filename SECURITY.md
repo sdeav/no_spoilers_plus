@@ -8,7 +8,7 @@ I aim to acknowledge reports within five working days and to publish a fix in th
 
 ## Supported versions
 
-Only the latest published release receives security updates. Older versions are not patched. Please update through [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/no-spoilers-youtube/), the [Chrome Web Store](https://chromewebstore.google.com/detail/hmklilohlfdjlhpmdlidpfklabdopahk) or the [Releases](https://github.com/0skater0/no-spoiler/releases) page.
+For No Spoilers+ updates, use packages from the same trusted source and follow the [in-place update instructions](README.md#updates-and-removal). The upstream store listings serve No Spoilers.
 
 ## What the extension can access
 
@@ -16,7 +16,6 @@ Only the latest published release receives security updates. Older versions are 
 |---|---|
 | `storage` | Saves your settings and the on/off state. |
 | `scripting` | Registers the content script of a site after you granted access to it, and applies the extension to tabs that were already open. |
-| `activeTab` | Lets the popup read the address of the current tab to show that site's settings first. No browsing history is read. |
 | Optional host access to `*.youtube.com` | Runs the content script on YouTube, only after you allowed it. |
 | Optional host access to `*.twitch.tv` | Runs the content script on Twitch, only after you allowed it. |
 | Optional host access to `kick.com` and `*.kick.com` | Runs the content script on Kick, only after you allowed it. |
@@ -24,6 +23,8 @@ Only the latest published release receives security updates. Older versions are 
 The extension asks for no site access at install time. You grant each site on the welcome page, in the popup or on the settings page, and can revoke it in the browser's extension settings.
 
 The content scripts change the pages' appearance with CSS classes and, where CSS is not enough, small DOM changes (data attributes, inserted jump buttons, moved `title` attributes). They do not read form fields, cookies or account data, do not send anything anywhere, and load no remote code. The one exception: with "Start live streams from the beginning" on, the player volume that Twitch keeps in its page storage (`volume` in `localStorage`) and Kick in its `volume` cookie is read, and set back, or removed if it did not exist before, if the player saved the silenced volume there while the stream was covered. The extension makes no network requests.
+
+The Gecko package also contains a native PiP Experiment that executes with browser chrome privileges. It uses native PiP window and media APIs to apply its styles and seek controls. See the [installation section](README.md#permanent-installation-in-zen) for the security implications of the profile preferences that permit unsigned installation.
 
 ## Dependency triage policy
 

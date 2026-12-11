@@ -115,6 +115,7 @@
     let tickTimer = null;
     let lastTick = 0;
     let observer = null;
+    let extraDocument = null;
     let stopped = false;
 
     function ctx(reason) {
@@ -125,7 +126,6 @@
         options: ps.options,
         document: doc,
         url: lastUrl,
-        state,
       };
     }
 
@@ -146,9 +146,15 @@
     function runHook(reason) {
       if (typeof hooks.update !== "function") return;
       try {
-        hooks.update(ctx(reason));
-      } catch (err) {
-        if (NS.debug) console.warn("[No Spoilers]", err);
+        const context = ctx(reason);
+        const nextDocument = hooks.observedDocument?.(context) ?? null;
+        if (nextDocument !== extraDocument) {
+          extraDocument = nextDocument;
+          observe();
+        }
+        hooks.update(context);
+      } catch {
+        // A platform hook can race with the page replacing or unloading its DOM.
       }
     }
 
@@ -177,6 +183,7 @@
     }
 
     function setState(next) {
+      if (stopped) return;
       state = next;
       applyClasses();
       runHook("state");
@@ -186,24 +193,44 @@
       scheduleTick();
     }
 
+    function onResourceLoad(event) {
+      if (event.target.matches?.(hooks.resourceLoadSelector)) scheduleTick();
+    }
+
+    function observe() {
+      if (stopped || !observer) return;
+      observer.disconnect();
+      observer.observe(rootEl, {
+        childList: true, subtree: true, characterData: true,
+        ...(hooks.observedAttributes ? { attributeFilter: hooks.observedAttributes } : {}),
+      });
+      if (extraDocument) observer.observe(extraDocument, { childList: true, subtree: true });
+    }
+
     function start() {
       // Fail closed: hide with the defaults until storage answered.
       applyClasses();
 
       const MO = env.MutationObserver || root.MutationObserver;
       observer = new MO(scheduleTick);
-      observer.observe(rootEl, { childList: true, subtree: true, characterData: true });
+      observe();
 
       root.addEventListener?.("popstate", onNavigateEvent);
       for (const evt of hooks.navigationEvents || []) doc.addEventListener(evt, onNavigateEvent);
+      if (hooks.resourceLoadSelector) doc.addEventListener("load", onResourceLoad, true);
     }
 
     function stop() {
+      if (stopped) return;
       stopped = true;
       observer?.disconnect();
       if (tickTimer !== null) clearTimeout(tickTimer);
       root.removeEventListener?.("popstate", onNavigateEvent);
       for (const evt of hooks.navigationEvents || []) doc.removeEventListener(evt, onNavigateEvent);
+      if (hooks.resourceLoadSelector) doc.removeEventListener("load", onResourceLoad, true);
+      env.onStop?.();
+      rootEl.classList.remove(...appliedClasses);
+      hooks.stop?.({ document: doc, url: getUrl() });
     }
 
     return { start, stop, setState, tick, scheduleTick, getState: () => state };
@@ -215,22 +242,24 @@
     const platform = NS.platformForUrl(root.location.href);
     if (!platform) return;
 
-    const runtime = NS.createContentRuntime(platform, NS.hooks[platform.id]);
+    const api = NS.api;
+    const runtime = NS.createContentRuntime(platform, NS.hooks[platform.id], {
+      onStop() {
+        try {
+          api.storage.onChanged.removeListener(onSettingsChange);
+        } catch {
+          // The storage API itself can already be invalidated on extension unload.
+        }
+      },
+    });
+    const reload = () => NS.readState().then(runtime.setState, () => {});
+    function onSettingsChange(changes, areaName) {
+      if (NS.isSettingsChange(changes, areaName)) reload();
+    }
+
     NS.contentRuntime = runtime;
     runtime.start();
-
-    const api = NS.api;
-    const reload = () =>
-      NS.readState().then(
-        (s) => runtime.setState(s),
-        () => {
-          /* storage unavailable (context invalidated): keep current state */
-        },
-      );
-
-    api.storage.onChanged.addListener((changes, areaName) => {
-      if (NS.isSettingsChange(changes, areaName)) reload();
-    });
+    api.storage.onChanged.addListener(onSettingsChange);
     reload();
   };
 })(globalThis);

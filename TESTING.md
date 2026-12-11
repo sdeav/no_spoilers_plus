@@ -5,7 +5,7 @@
 ```bash
 npm ci
 npm test        # unit tests: core, migration, platform modules against DOM fixtures, build output
-npm run lint    # web-ext lint on dist/firefox
+npm run lint    # ordinary Gecko lint flags the privileged manifest key
 ```
 
 The platform tests check the stylesheets and the JavaScript hooks against
@@ -23,18 +23,11 @@ Build first: `npm run build`.
   `dist/firefox/manifest.json`.
 - Chrome: `chrome://extensions` → Developer mode → "Load unpacked" → `dist/chrome`.
 
-### Update from 0.9.x (Firefox)
+### Migrate storage from 0.9.x (Firefox or Zen)
 
-Real update path:
+The upstream 0.9.x add-on has a separate Gecko ID. Test the migration by seeding older keys in the No Spoilers+ test profile.
 
-1. Install 0.9.9 from AMO in a fresh profile, change a few settings
-   (e.g. show video time, enable skip buttons) and switch it on.
-2. Load `dist/firefox` as temporary add-on. Firefox replaces the installed
-   version (same ID) and fires `onInstalled` with `reason: "update"`.
-3. Open the popup: the YouTube options match what was set in 0.9.9, and the
-   on/off state is kept.
-
-Shortcut via the background console (`about:debugging` → Inspect):
+In the background console (`about:debugging` → Inspect):
 
 ```js
 await browser.storage.sync.clear();
@@ -85,6 +78,8 @@ Watch page (`/watch?v=…`), regular video and a live stream or premiere:
 - [ ] Autoplay switched off while active, switched back on when protection is turned off (only if it was on before).
 - [ ] Skip buttons appear once next to the play button; still once after navigating to another video, entering and leaving fullscreen and the miniplayer.
 - [ ] Comments, description, chapter panel, recommendations and live chat hidden.
+- [ ] On a live stream and a recording with chat replay, the whole chat panel collapses on refresh and in-page navigation. Check standard, theater and fullscreen layouts for an empty chat column. Open a playlist or transcript to check that its panel still works.
+- [ ] Toggle protection on and off repeatedly on an already-loaded video in normal and theater mode. Resize the window and navigate in-page to another stream or replay. Check that playback controls fit the available width, the picture keeps its proportions, and chat returns to its prior state when protection is off. Use the recorder below if the layout differs.
 
 Live from the start (switch on "Start live streams from the beginning"):
 
@@ -118,7 +113,8 @@ Lists (home, search, channel videos, recommendations):
 
 - [ ] No durations on thumbnails; LIVE, SHORTS and "New" badges still visible.
 - [ ] No red watch progress bars on thumbnails.
-- [ ] Hovering a thumbnail (inline preview) shows no time or progress.
+- [ ] With either thumbnail spoiler setting on, hovering a thumbnail plays the preview without timestamps, duration or the countdown's translucent background. Moving, clicking or dragging over the former timeline reveals no seek preview and does not seek. Mute and captions still work.
+- [ ] Disable protection and hover again to confirm the normal preview controls return. Repeat after in-page navigation.
 
 ### Twitch
 

@@ -1,70 +1,58 @@
-/*
- * Toolbar popup. The view depends on the active tab:
- * - on a supported site: that platform's settings at the top, the other
- *   platforms collapsed below;
- * - anywhere else: an overview with one collapsible row per platform.
- */
+/* Toolbar popup: protection switches and native PiP settings. */
 "use strict";
 
 (function (root) {
   const NS = root.NoSpoiler;
-  const api = NS.api;
-  const { ui } = NS;
+  const { api, ui } = NS;
 
-  /** Which platform the popup should focus on, or null for the overview. */
-  NS.popupView = function (url) {
-    const platform = NS.platformForUrl(url);
-    return platform ? { kind: "platform", platform } : { kind: "overview", platform: null };
-  };
-
-  async function activeTabUrl() {
-    try {
-      const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-      return tab?.url || "";
-    } catch {
-      return "";
-    }
-  }
-
-  function render(view) {
-    return ({ state, access }, { openIds }) => {
-      document.getElementById("master").replaceChildren(ui.masterToggle(state));
-      const sections = [];
-      if (view.kind === "platform") {
-        const p = view.platform;
-        sections.push(ui.platformSection(p, state, access[p.id], { collapsible: false }));
-        const others = NS.platforms.filter((o) => o.id !== p.id);
-        if (others.length) sections.push(ui.h("h2", { class: "ns-subheading" }, "Other sites"));
-        for (const o of others) {
-          sections.push(ui.platformSection(o, state, access[o.id], { collapsible: true, open: openIds.has(o.id) }));
+  function siteToggle(platform, state, hasAccess) {
+    const toggle = ui.toggle({
+      id: `${platform.id}.enabled`,
+      label: hasAccess ? platform.label : `${platform.label} (allow access)`,
+      checked: hasAccess && state.platforms[platform.id].enabled,
+      onChange: async (enabled) => {
+        if (!hasAccess) {
+          // Request permission directly from the user's click.
+          if (!(await api.permissions.request({ origins: platform.matches }).catch(() => false))) {
+            toggle.querySelector("input").checked = false;
+            return;
+          }
         }
-      } else {
-        for (const p of NS.platforms) {
-          sections.push(ui.platformSection(p, state, access[p.id], { collapsible: true, open: openIds.has(p.id) }));
-        }
-      }
-      return sections;
-    };
+        await NS.setPlatformEnabled(platform.id, enabled);
+      },
+    });
+    return toggle;
   }
 
-  async function showShortcut() {
-    try {
-      const cmd = (await api.commands.getAll()).find((c) => c.name === "toggle-addon");
-      if (cmd?.shortcut) document.getElementById("shortcut").textContent = `Toggle: ${cmd.shortcut}`;
-    } catch {
-      /* commands API unavailable (e.g. Firefox for Android) */
-    }
+  function render({ state, access }) {
+    return [
+      ui.masterToggle(state),
+      ui.h("div", { class: "ns-popup-group", role: "group", "aria-label": "Website spoiler protection" },
+        NS.platforms.map((platform) => siteToggle(platform, state, access[platform.id]))),
+    ];
   }
 
-  async function main() {
+  function main() {
     document.getElementById("open-options").addEventListener("click", () => {
       api.runtime.openOptionsPage();
       window.close();
     });
-    const view = NS.popupView(await activeTabUrl());
-    await ui.mount(document.getElementById("content"), render(view));
-    showShortcut();
+    ui.mount(document.getElementById("content"), render);
+
+    if (api.pipEnhancer) {
+      document.getElementById("pip").hidden = false;
+      const status = document.getElementById("pip-status");
+      const toggle = ui.pipToggle("enhancedSeek", "Enhanced PiP controls", status);
+      const input = toggle.querySelector("input");
+      document.getElementById("enhanced-seek").append(toggle);
+      ui.watchPiP(({ enhancedSeek, seekIntervals }) => {
+        input.checked = enhancedSeek;
+        input.disabled = false;
+        const intervals = [...seekIntervals].sort((a, b) => a - b).map(ui.formatSeconds);
+        document.getElementById("interval-summary").textContent = `Seek intervals · ${intervals.join(", ")}`;
+      }, status);
+    }
   }
 
-  if (typeof document !== "undefined" && document.getElementById("content")) main();
+  if (typeof document !== "undefined" && document.getElementById("open-options")) main();
 })(globalThis);

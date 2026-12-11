@@ -67,7 +67,7 @@ export function createFakeApi({ granted = [] } = {}) {
     return { addListener: (f) => set.add(f), removeListener: (f) => set.delete(f), _fire: (...a) => set.forEach((f) => f(...a)) };
   };
   const api = {
-    runtime: { id: "test-extension", getManifest: () => ({ version: "1.0.0" }), openOptionsPage: async () => {} },
+    runtime: { id: "test-extension", getManifest: () => ({ version: "1.0.0" }), openOptionsPage: async () => {}, onMessage: event() },
     storage: {
       local: createArea("local", storageListeners),
       sync: createArea("sync", storageListeners),

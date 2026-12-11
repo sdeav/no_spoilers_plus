@@ -3,20 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
-    <title>No Spoilers</title>
+    <title>No Spoilers+</title>
     <link rel="stylesheet" href="../ui/ui.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body class="ns-popup">
     <header class="ns-header">
       <img src="../icons/on-32.png" alt="" width="20" height="20" />
-      <h1>No Spoilers</h1>
-      <div id="master"></div>
+      <h1>No Spoilers+</h1>
     </header>
-    <main id="content"></main>
+    <main>
+      <div id="content"></div>
+      <div id="pip" hidden>
+        <div id="enhanced-seek"></div>
+        <p class="ns-muted" id="interval-summary"></p>
+        <p role="status" class="ns-muted" id="pip-status"></p>
+      </div>
+    </main>
     <footer class="ns-footer">
       <button type="button" id="open-options" class="ns-button">All settings</button>
-      <span id="shortcut" class="ns-muted"></span>
     </footer>
     <script src="../core/api.js"></script>
     <script src="../core/registry.js"></script>

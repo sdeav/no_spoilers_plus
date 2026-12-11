@@ -10,6 +10,13 @@ import { fileURLToPath } from "node:url";
 import { changelogSection, toPlainText } from "./lib/changelog.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const sourceDir = path.join(ROOT, "dist", "firefox");
+const manifest = JSON.parse(readFileSync(path.join(sourceDir, "manifest.json"), "utf8"));
+if (manifest.experiment_apis) {
+  console.error("The No Spoilers+ Gecko build requires privileged signing. See docs/STORE.md.");
+  process.exit(1);
+}
+
 const { AMO_JWT_ISSUER, AMO_JWT_SECRET } = process.env;
 if (!AMO_JWT_ISSUER || !AMO_JWT_SECRET) {
   console.error("AMO_JWT_ISSUER and AMO_JWT_SECRET must be set.");
@@ -43,7 +50,7 @@ execFileSync(
   [
     path.join(ROOT, "node_modules", "web-ext", "bin", "web-ext.js"),
     "sign",
-    "--source-dir", path.join(ROOT, "dist", "firefox"),
+    "--source-dir", sourceDir,
     "--artifacts-dir", tmp,
     "--channel", "listed",
     "--amo-metadata", metadata,

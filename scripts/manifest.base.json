@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "No Spoilers",
+  "name": "No Spoilers+",
   "homepage_url": "https://github.com/0skater0/no-spoiler",
   "icons": {
     "16": "icons/on-16.png",
@@ -9,7 +9,7 @@
     "128": "icons/on-128.png"
   },
   "action": {
-    "default_title": "No Spoilers",
+    "default_title": "No Spoilers+",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/on-16.png",
@@ -27,8 +27,8 @@
         "default": "Ctrl+Alt+U",
         "mac": "Command+Alt+U"
       },
-      "description": "Switch No Spoilers on or off"
+      "description": "Switch spoiler protection on or off"
     }
   },
-  "permissions": ["storage", "scripting", "activeTab"]
+  "permissions": ["storage", "scripting"]
 }

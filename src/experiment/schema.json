@@ -1,0 +1,44 @@
+[
+  {
+    "namespace": "pipEnhancer",
+    "types": [
+      {
+        "id": "Settings",
+        "type": "object",
+        "properties": {
+          "masterActive": { "type": "boolean", "optional": "omit-key-if-missing" },
+          "nativeSpoilerProtection": { "type": "boolean", "optional": "omit-key-if-missing" },
+          "enhancedSeek": { "type": "boolean", "optional": "omit-key-if-missing" },
+          "seekIntervals": {
+            "type": "array",
+            "optional": "omit-key-if-missing",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    ],
+    "functions": [
+      {
+        "name": "getSettings",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "updateSettings",
+        "type": "function",
+        "async": true,
+        "parameters": [{ "name": "changes", "$ref": "Settings" }]
+      }
+    ],
+    "events": [
+      {
+        "name": "onSettingsChanged",
+        "type": "function",
+        "parameters": [{ "name": "settings", "$ref": "Settings" }]
+      }
+    ]
+  }
+]

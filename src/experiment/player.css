@@ -1,0 +1,69 @@
+.center-controls:has(> .pip-enhancer-seek) {
+  --pip-enhancer-seek-scale: 1.3;
+  --pip-enhancer-seek-size: calc(var(--player-control-item-height) * var(--pip-enhancer-seek-scale));
+  --pip-enhancer-seek-growth: calc(var(--pip-enhancer-seek-size) - var(--player-control-item-height));
+  --pip-enhancer-icon-size: calc(28px * var(--pip-enhancer-seek-scale));
+
+  position: relative;
+
+  /* The fit calculation adds this gap to the play button width for each seek slot. */
+  column-gap: calc(8px + var(--pip-enhancer-seek-growth));
+
+  & > :is(#seekBackward, #seekForward, .pip-enhancer-seek) {
+    box-sizing: border-box;
+    width: var(--pip-enhancer-seek-size);
+    height: var(--pip-enhancer-seek-size);
+    max-width: none;
+    --player-control-item-half-width: calc(var(--pip-enhancer-seek-size) / 2);
+  }
+
+  /* Keep the native seek buttons centered vertically and let them grow into the extra grid gap. */
+  & > :is(#seekBackward, #seekForward) {
+    margin-block: calc(var(--pip-enhancer-seek-growth) / -2);
+    background-size: var(--pip-enhancer-icon-size);
+  }
+
+  & > #seekBackward {
+    margin-inline-end: calc(-1 * var(--pip-enhancer-seek-growth));
+  }
+
+  & > #seekForward {
+    margin-inline-start: calc(-1 * var(--pip-enhancer-seek-growth));
+  }
+}
+
+#controls .pip-enhancer-seek {
+  position: absolute;
+  inset-block-start: calc(var(--pip-enhancer-seek-growth) / -2);
+  padding: 0;
+  user-select: none;
+}
+
+/* Subtract the extra grid gap once so the first custom button has the native 8px gap. */
+.pip-enhancer-seek[data-direction="backward"] {
+  inset-inline-end: calc(100% + var(--pip-enhancer-offset) - var(--pip-enhancer-seek-growth));
+}
+
+.pip-enhancer-seek[data-direction="forward"] {
+  inset-inline-start: calc(100% + var(--pip-enhancer-offset) - var(--pip-enhancer-seek-growth));
+}
+
+/* Scale the SVG and its text together at the native icon position. */
+.pip-enhancer-seek > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--pip-enhancer-icon-size);
+  height: var(--pip-enhancer-icon-size);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.pip-enhancer-seek > svg > text {
+  font: 700 8px system-ui;
+  font-variant-numeric: tabular-nums;
+}
+
+#controls .controls-bottom-lower:has(.panel:not(.hide)) .pip-enhancer-seek {
+  display: none;
+}

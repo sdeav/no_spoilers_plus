@@ -14,7 +14,9 @@ beforeAll(async () => {
   outRoot = await mkdtemp(path.join(os.tmpdir(), "ns-build-"));
   for (const b of ["firefox", "chrome"]) built[b] = await build(b, outRoot);
 });
-afterAll(() => rm(outRoot, { recursive: true, force: true }));
+afterAll(() => {
+  if (outRoot && !process.env.NS_KEEP_TEST_BUILDS) return rm(outRoot, { recursive: true, force: true });
+});
 
 function referencedFiles(m) {
   const files = new Set();
@@ -30,19 +32,29 @@ function referencedFiles(m) {
 }
 
 describe("manifests", () => {
-  it("Firefox: event page, gecko id kept, no service worker", () => {
+  it("Firefox: event page with a distinct Gecko ID and the bundled PiP Experiment", () => {
     const m = built.firefox.manifest;
     expect(m.manifest_version).toBe(3);
     expect(m.background.scripts).toBeDefined();
     expect(m.background.service_worker).toBeUndefined();
     expect(m.browser_specific_settings.gecko.id).toBe(GECKO_ID);
+    expect(GECKO_ID).not.toBe("{d27fe5e6-f507-492e-b030-1a17debff539}");
+    expect(GECKO_ID).not.toBe("pip-enhancer-poc@local.invalid");
+    expect(m.browser_specific_settings.gecko.strict_min_version).toBe("156.0");
     expect(m.browser_specific_settings.gecko.data_collection_permissions).toEqual({ required: ["none"] });
+    const { schema, parent } = m.experiment_apis.pipEnhancer;
+    expect(parent.paths).toEqual([["pipEnhancer"]]);
+    for (const file of [schema, parent.script, "experiment/player.css", "experiment/spoiler.css", "experiment/MPL-2.0.txt"]) {
+      expect(existsSync(path.join(built.firefox.out, file)), file).toBe(true);
+    }
   });
 
   it("Chrome: service worker, no Firefox keys", () => {
     const m = built.chrome.manifest;
     expect(m.background).toEqual({ service_worker: "background/service-worker.js" });
     expect(m.browser_specific_settings).toBeUndefined();
+    expect(m.experiment_apis).toBeUndefined();
+    expect(existsSync(path.join(built.chrome.out, "experiment"))).toBe(false);
     const sw = readFileSync(path.join(built.chrome.out, "background/service-worker.js"), "utf8");
     expect(sw).toContain('"/background/background.js"');
   });
@@ -68,7 +80,7 @@ describe("manifests", () => {
   it("requests only the needed permissions", async () => {
     const platforms = await discoverPlatforms(SRC);
     for (const m of [built.firefox.manifest, built.chrome.manifest]) {
-      expect(m.permissions.sort()).toEqual(["activeTab", "scripting", "storage"]);
+      expect(m.permissions.sort()).toEqual(["scripting", "storage"]);
       const required = platforms.filter((p) => p.hostAccess === "required").flatMap((p) => p.matches);
       expect(m.host_permissions ?? []).toEqual(required);
       expect(m.optional_host_permissions).toEqual(platforms.filter((p) => p.hostAccess === "optional").flatMap((p) => p.matches));
@@ -82,6 +94,7 @@ describe("manifests", () => {
   it("references only files that exist", () => {
     for (const b of ["firefox", "chrome"]) {
       const { out, manifest } = built[b];
+      expect(readFileSync(path.join(out, "LICENSE"), "utf8")).toContain("Copyright © 2023 0skater0");
       for (const f of referencedFiles(manifest)) expect(existsSync(path.join(out, f)), `${b}: ${f}`).toBe(true);
       for (const p of JSON.parse(readFileSync(path.join(out, "core/platforms.generated.js"), "utf8").match(/registerPlatforms\(([\s\S]*)\);/)[1])) {
         for (const f of [...p.contentFiles.js, ...p.contentFiles.css]) expect(existsSync(path.join(out, f)), f).toBe(true);

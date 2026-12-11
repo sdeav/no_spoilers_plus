@@ -41,6 +41,14 @@
             <yt-thumbnail-overlay-progress-bar-view-model data-expect-hidden="hideWatchProgress">
               <div class="ytThumbnailOverlayProgressBarHost"></div>
             </yt-thumbnail-overlay-progress-bar-view-model>
+            <ytd-thumbnail-overlay-inline-playback-renderer>
+              <video data-expect-visible></video>
+              <div class="ytp-time-display" data-expect-hidden="hideThumbnailDurations hideWatchProgress">0:10 / 1:02</div>
+              <yt-player-progress-bar data-expect-hidden="hideThumbnailDurations hideWatchProgress hideProgressBar">
+                <div role="slider" tabindex="0"></div>
+              </yt-player-progress-bar>
+              <div class="ytp-tooltip-progress-bar-style" data-expect-hidden="hideThumbnailDurations hideWatchProgress hideProgressBar">0:30</div>
+            </ytd-thumbnail-overlay-inline-playback-renderer>
           </yt-thumbnail-view-model>
         </a>
         <div class="yt-lockup-view-model__metadata">
@@ -64,4 +72,25 @@
       </yt-lockup-view-model>
     </ytd-rich-item-renderer>
   </ytd-rich-grid-renderer>
+  <!-- A shared player can be positioned over a card from outside the listing. -->
+  <ytd-video-preview>
+    <div id="inline-preview-player" class="html5-video-player ytp-inline-preview-mode" tabindex="0">
+      <div class="html5-video-container"><video data-expect-visible></video></div>
+      <div class="ytp-inline-preview-ui">
+        <button class="ytp-mute-button" data-expect-visible>Mute</button>
+        <button class="ytp-subtitles-button" data-expect-visible>Subtitles</button>
+        <span id="preview-countdown" style="background-color: rgba(0, 0, 0, .55)"
+          data-expect-hidden="hideThumbnailDurations hideWatchProgress"><span>43:15</span></span>
+        <div class="ytp-inline-preview-scrim" data-expect-hidden="hideThumbnailDurations hideWatchProgress"></div>
+        <div class="ytp-time-display" data-expect-hidden="hideThumbnailDurations hideWatchProgress">
+          <span class="ytp-time-current" data-expect-hidden="hideCurrentTime">0:14</span> /
+          <span class="ytp-time-duration" data-expect-hidden="hideDuration">12:34</span>
+        </div>
+        <div class="ytp-progress-bar-container" data-expect-hidden="hideThumbnailDurations hideWatchProgress hideProgressBar">
+          <div class="ytp-progress-bar" role="slider" tabindex="0"></div>
+        </div>
+      </div>
+      <div class="ytp-tooltip ytp-preview" data-expect-hidden="hideThumbnailDurations hideWatchProgress hideProgressBar">5:23</div>
+    </div>
+  </ytd-video-preview>
 </ytd-app>

@@ -19,7 +19,7 @@
     { "key": "hideComments", "label": "Hide comments", "default": true, "group": "Watch page" },
     { "key": "hideDescription", "label": "Hide description and chapter list", "default": true, "group": "Watch page" },
     { "key": "hideRecommendations", "label": "Hide recommendations next to the video", "default": true, "group": "Watch page" },
-    { "key": "hideChat", "label": "Hide live chat and chat replay", "default": true, "group": "Watch page" },
+    { "key": "hideChat", "label": "Automatically collapse live chat and chat replay", "default": true, "group": "Watch page" },
     { "key": "hideThumbnailDurations", "label": "Hide durations on thumbnails", "default": true, "group": "Thumbnails" },
     { "key": "hideWatchProgress", "label": "Hide watch progress bars on thumbnails", "default": true, "group": "Thumbnails" },
     { "key": "maskTitles", "label": "Hide video titles (page, player, thumbnails, browser tab)", "default": false, "group": "Titles" },

@@ -28,7 +28,9 @@ describe("platform stylesheets", () => {
         if (!/display:\s*none|visibility:\s*hidden|filter:|font-size:\s*0\b|opacity:\s*0\s*(!|;)/.test(r)) continue;
         const selectors = r.split("{")[0].split(/,(?![^()]*\))/).map((s) => s.trim());
         for (const s of selectors) {
-          const scoped = s.startsWith(`html.ns-on.ns-${id}-`) || s.startsWith("html:not(");
+          const options = s.match(/^html\.ns-on:is\(([^()]+)\)/)?.[1].split(",");
+          const scoped = s.startsWith(`html.ns-on.ns-${id}-`) || s.startsWith("html:not(") ||
+            options?.every((option) => option.trim().startsWith(`.ns-${id}-`));
           expect(scoped, s).toBe(true);
         }
       }

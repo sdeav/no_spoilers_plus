@@ -12,6 +12,7 @@
 (function (root) {
   const NS = root.NoSpoiler;
   const api = NS.api;
+  const pip = api.pipEnhancer;
 
   const ICONS = {
     on: { 16: "/icons/on-16.png", 32: "/icons/on-32.png", 48: "/icons/on-48.png", 128: "/icons/on-128.png" },
@@ -44,8 +45,8 @@
   async function updateIcon() {
     const state = await NS.readState();
     await api.action.setIcon({ path: state.active ? ICONS.on : ICONS.off });
-    await api.action.setTitle({ title: `No Spoilers: ${state.active ? "on" : "off"}` });
-    // "!" while the extension has access to no site at all, so it does nothing yet.
+    await api.action.setTitle({ title: `No Spoilers+ · Spoiler protection ${state.active ? "on" : "off"}` });
+    // "!" signals that website access has yet to be granted.
     const none = (await grantedPlatforms()).length === 0;
     await api.action.setBadgeText({ text: none ? "!" : "" });
     if (none) await api.action.setBadgeBackgroundColor({ color: "#d93025" });
@@ -60,12 +61,13 @@
   async function syncContentScripts() {
     const optional = NS.platforms.filter((p) => p.hostAccess === "optional" && p.contentScript);
     if (!optional.length) return;
-    const registered = new Set((await api.scripting.getRegisteredContentScripts()).map((s) => s.id));
+    const registered = new Map((await api.scripting.getRegisteredContentScripts()).map((s) => [s.id, s]));
 
     for (const p of optional) {
       const id = scriptId(p);
       const granted = await hasAccess(p);
-      if (granted && !registered.has(id)) {
+      const current = registered.get(id);
+      if (granted) {
         const script = {
           id,
           matches: p.matches,
@@ -73,13 +75,21 @@
           css: p.contentFiles.css,
           runAt: "document_start",
         };
-        try {
-          await api.scripting.registerContentScripts([{ ...script, persistAcrossSessions: true }]);
-        } catch {
-          // Browsers without persistAcrossSessions: registered again on every startup.
-          await api.scripting.registerContentScripts([script]);
+        if (current) {
+          // Registrations may survive extension reloads with the old file list.
+          const files = (current.js || []).map((file) => file.replace(/^\//, ""));
+          if (files.length !== script.js.length || files.some((file, index) => file !== script.js[index])) {
+            await api.scripting.updateContentScripts([script]);
+          }
+        } else {
+          try {
+            await api.scripting.registerContentScripts([{ ...script, persistAcrossSessions: true }]);
+          } catch {
+            // Browsers without persistAcrossSessions: registered again on every startup.
+            await api.scripting.registerContentScripts([script]);
+          }
         }
-      } else if (!granted && registered.has(id)) {
+      } else if (current) {
         await api.scripting.unregisterContentScripts({ ids: [id] });
       }
     }
@@ -113,7 +123,30 @@
 
   /* ------------------------------ lifecycle ---------------------------- */
 
+  let pipSync = Promise.resolve();
+
+  function syncPiPMaster(restore = false) {
+    if (!pip) return pipSync;
+    // Read the latest value in order, even if the shortcut and popup are used together.
+    const keys = [NS.KEYS.active, NS.LEGACY_LOCAL_ACTIVE];
+    pipSync = pipSync.then(async () => {
+      const local = await api.storage.local.get(keys);
+      const active = local[NS.KEYS.active];
+      if (typeof active === "boolean" || NS.LEGACY_LOCAL_ACTIVE in local) {
+        await pip.updateSettings({ masterActive: typeof active === "boolean" ? active : local[NS.LEGACY_LOCAL_ACTIVE] === true });
+      } else {
+        const settings = await pip.getSettings();
+        if (restore && !settings.masterActive && !(NS.KEYS.active in await api.storage.local.get(keys))) {
+          // Removing a temporary add-on can clear Firefox's extension storage.
+          await NS.setActive(false);
+        }
+      }
+    }).catch((error) => console.error("No Spoilers+ could not sync native PiP protection", error));
+    return pipSync;
+  }
+
   async function setup(details) {
+    await syncPiPMaster(true);
     const fromLegacy = details?.reason === "update" && NS.isLegacyVersion(details.previousVersion);
     await NS.runMigration({ fromLegacy });
     await syncContentScripts();
@@ -139,7 +172,10 @@
   api.runtime.onStartup.addListener(() => setup());
 
   api.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === "local" && NS.KEYS.active in changes) updateIcon();
+    if (areaName === "local" && NS.KEYS.active in changes) {
+      syncPiPMaster();
+      updateIcon();
+    }
   });
 
   api.permissions.onAdded.addListener(async (perms) => {
@@ -155,6 +191,17 @@
     await updateIcon();
   });
 
+  api.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message?.type !== "youtube-chat:load" || sender.id !== api.runtime.id || sender.frameId !== 0 ||
+        !Number.isInteger(sender.tab?.id) || NS.platformForUrl(sender.url)?.id !== "youtube") return;
+    const target = { tabId: sender.tab.id };
+    if (sender.documentId) target.documentIds = [sender.documentId];
+    api.scripting.executeScript({
+      target, world: "MAIN", files: ["platforms/youtube/chat-page.js"], injectImmediately: true,
+    }).then((results) => respond(results.length > 0 && !results[0].error), () => respond(false));
+    return true;
+  });
+
   api.commands.onCommand.addListener(async (command) => {
     if (command !== "toggle-addon") return;
     const state = await NS.readState();
@@ -164,4 +211,5 @@
   // Exposed for debugging from the background console, e.g. to test the
   // migration: NoSpoiler.background.setup({ reason: "update", previousVersion: "0.9.9" })
   NS.background = { setup, syncContentScripts, injectIntoOpenTabs, updateIcon };
+  syncPiPMaster(true);
 })(globalThis);

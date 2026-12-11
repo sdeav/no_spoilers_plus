@@ -1,0 +1,4 @@
+#controls #scrubber,
+#controls #timestamp {
+  display: none !important;
+}

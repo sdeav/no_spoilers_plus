@@ -53,8 +53,11 @@
       </div>
     </div>
     <div id="secondary">
-      <div id="chat-container" data-expect-hidden="hideChat">
-        <ytd-live-chat-frame id="chat"><iframe></iframe></ytd-live-chat-frame>
+      <div id="chat-container">
+        <ytd-live-chat-frame id="chat">
+          <div id="show-hide-button"><button aria-label="Hide chat">Hide chat</button></div>
+          <iframe id="chatframe"></iframe>
+        </ytd-live-chat-frame>
       </div>
       <div id="related" data-expect-hidden="hideRecommendations">
         <ytd-watch-next-secondary-results-renderer>

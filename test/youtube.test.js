@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hidingSelectors, isHidden, setHtmlClasses } from "./helpers/css.js";
-import { fixture, flush, loadExtension, mountFixture } from "./helpers/env.js";
+import { fixture, flush, loadExtension, mountFixture, runFile, SRC } from "./helpers/env.js";
 import { checkFixture, coveredOptions, render } from "./helpers/fixture-check.js";
 
 let NS, api;
@@ -9,7 +10,7 @@ beforeEach(async () => {
 });
 
 const FIXTURES = ["youtube-watch.html", "youtube-home.html"];
-const JS_ONLY = ["disableAutoplay", "skipButtons", "overlayControls", "hideTooltips", "skipButtonSteps", "overlaySteps", "liveFromStart"];
+const JS_ONLY = ["disableAutoplay", "hideChat", "skipButtons", "overlayControls", "hideTooltips", "skipButtonSteps", "overlaySteps", "liveFromStart"];
 
 function ctx(overrides = {}, optionOverrides = {}) {
   const state = NS.defaultState();
@@ -33,6 +34,352 @@ describe("YouTube stylesheet", () => {
   it("hides unknown thumbnail badges until they are checked (fail closed)", () => {
     const hidden = render(NS, "youtube", "youtube-home.html", ["hideThumbnailDurations"], { runJs: false });
     for (const el of document.querySelectorAll("[data-expect-keep]")) expect(hidden(el)).toBe(true);
+  });
+});
+
+describe("YouTube chat collapse", () => {
+  const RECLAIM = "data-ns-chat-reclaim";
+  const ACCESS = "[data-ns-chat-access]";
+
+  function ready(button) {
+    button.getClientRects = () => [{ width: 20, height: 20 }];
+    const clicked = vi.fn();
+    button.addEventListener("click", clicked);
+    return clicked;
+  }
+
+  it("tries the native button once and hides chat without offering a reveal button", () => {
+    const hidden = render(NS, "youtube", "youtube-watch.html", ["hideChat"], { runJs: false });
+    const chat = document.getElementById("chat");
+    const button = chat.querySelector("button");
+    const clicked = ready(button);
+    NS.hooks.youtube.update(ctx());
+    NS.hooks.youtube.update(ctx({ reason: "mutation" }));
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(hidden(chat.parentElement)).toBe(true);
+    expect(hidden(document.getElementById("secondary"))).toBe(true);
+    expect(document.querySelector(ACCESS)).toBeNull();
+    NS.hooks.youtube.update(ctx({}, { hideChat: false }));
+    expect(document.querySelector("[data-ns-chat-hidden]")).toBeNull();
+    expect(chat.hasAttribute("collapsed")).toBe(false);
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it("skips disabled protection, already-collapsed chat and chat handled by Improve YouTube", () => {
+    mountFixture("youtube-watch.html");
+    const chat = document.getElementById("chat");
+    const clicked = ready(chat.querySelector("button"));
+    NS.hooks.youtube.update(ctx({ active: false }));
+    NS.hooks.youtube.update(ctx({}, { hideChat: false }));
+    chat.setAttribute("collapsed", "");
+    NS.hooks.youtube.update(ctx());
+    chat.removeAttribute("collapsed");
+    for (const mode of ["collapsed", "hidden"]) {
+      document.documentElement.setAttribute("it-livechat", mode);
+      NS.hooks.youtube.update(ctx());
+      expect(chat.parentElement.hasAttribute("data-ns-chat-hidden")).toBe(true);
+      expect(document.querySelector(ACCESS)).toBeNull();
+    }
+    expect(clicked).not.toHaveBeenCalled();
+  });
+
+  it("closes the chat panel without closing unrelated engagement panels", () => {
+    mountFixture("youtube-watch.html");
+    const watch = document.querySelector("ytd-watch-flexy");
+    const chat = document.getElementById("chat");
+    const panel = document.createElement("ytd-engagement-panel-section-list-renderer");
+    panel.setAttribute("target-id", "engagement-panel-live-chat");
+    panel.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
+    panel.innerHTML = '<div id="visibility-button"><button>Skrýt chat</button></div>';
+    panel.append(chat);
+    watch.append(panel);
+    const clicked = ready(panel.querySelector("button"));
+    const fallback = ready(chat.querySelector("button"));
+    panel.querySelector("button").addEventListener("click", () => {
+      panel.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN");
+    });
+    NS.hooks.youtube.update(ctx());
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(document.querySelector(ACCESS)).toBeNull();
+  });
+
+  it("reclaims the theater player track even when native replay collapse leaves an outer shell", () => {
+    const hidden = render(NS, "youtube", "youtube-theater-chat.html", ["hideChat"], { runJs: false });
+    const watch = document.querySelector("ytd-watch-grid");
+    const layout = document.getElementById("full-bleed-container");
+    const shell = document.getElementById("panels-full-bleed-container");
+    const player = document.getElementById("player-full-bleed-container");
+    const frame = document.getElementById("chatframe");
+    frame.contentDocument.body.innerHTML = '<yt-live-chat-header-renderer><button id="close-button">Fermer</button></yt-live-chat-header-renderer>';
+    const close = frame.contentDocument.querySelector("button");
+    const clicked = ready(close);
+    close.addEventListener("click", () => {
+      watch.removeAttribute("live-chat-present-and-expanded");
+      document.getElementById("chat-container").setAttribute("chat-collapsed", "");
+    });
+
+    NS.hooks.youtube.update(ctx());
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(hidden(shell)).toBe(true);
+    expect(hidden(player)).toBe(false);
+    expect(layout.hasAttribute(RECLAIM)).toBe(true);
+    expect(hidden(document.getElementById("related"))).toBe(false);
+    expect(document.querySelector(ACCESS)).toBeNull();
+
+    NS.hooks.youtube.update(ctx({ active: false }));
+    expect(hidden(shell)).toBe(false);
+    expect(layout.hasAttribute(RECLAIM)).toBe(false);
+    expect(document.getElementById("chat-container").hasAttribute("chat-collapsed")).toBe(true);
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it("reconciles theater chat and reruns native player sizing after layout changes and restoration", async () => {
+    vi.useFakeTimers();
+    mountFixture("youtube-theater-chat.html");
+    runFile("platforms/youtube/chat-page.js");
+    const sheet = document.createElement("style");
+    sheet.textContent = readFileSync(`${SRC}/platforms/youtube/content.css`, "utf8");
+    document.head.append(sheet);
+    const watch = document.querySelector("ytd-watch-grid");
+    const chat = document.getElementById("chat");
+    const track = document.getElementById("player-full-bleed-container");
+    const player = document.getElementById("movie_player");
+    const changeChat = vi.fn(({ setLiveChatCollapsedStateAction: { collapsed } }) => {
+      chat.polymerController.collapsed = collapsed;
+      chat.toggleAttribute("collapsed", collapsed);
+      watch.toggleAttribute("live-chat-present-and-expanded", !collapsed);
+    });
+    chat.polymerController = { collapsed: false, setCollapsedState: changeChat };
+    const measurePadding = vi.fn(() => getComputedStyle(track).paddingRight);
+    player.setInternalSize = measurePadding;
+    let onResize;
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback) { onResize = callback; }
+      observe(element) { observe(element); }
+      disconnect() { disconnect(); }
+    });
+    const update = (active, reason = "state", videoId = "x") => {
+      setHtmlClasses(active ? ["ns-on", "ns-youtube-hideChat"] : []);
+      NS.hooks.youtube.update(ctx({ active, reason, url: `https://www.youtube.com/watch?v=${videoId}` }));
+    };
+    try {
+      expect(getComputedStyle(track).paddingRight).toBe("402px");
+      update(true);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(chat.hasAttribute("collapsed")).toBe(true);
+      expect(watch.hasAttribute("live-chat-present-and-expanded")).toBe(false);
+      expect(watch.hasAttribute("fixed-panels")).toBe(true);
+      expect(measurePadding.mock.results.map(({ value }) => value)).toEqual(["0px"]);
+      expect(observe.mock.calls).toEqual([[player], [track]]);
+
+      update(true, "mutation");
+      await vi.advanceTimersByTimeAsync(20);
+      expect(measurePadding).toHaveBeenCalledTimes(1);
+      onResize();
+      onResize();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(measurePadding).toHaveBeenCalledTimes(2);
+
+      watch.removeAttribute("theater");
+      update(true, "mutation");
+      await vi.advanceTimersByTimeAsync(20);
+      expect(measurePadding).toHaveBeenCalledTimes(3);
+
+      update(false);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(chat.hasAttribute("collapsed")).toBe(false);
+      expect(measurePadding.mock.lastCall).toEqual([]);
+      expect(measurePadding.mock.results.at(-1).value).toBe("402px");
+
+      update(true);
+      expect(chat.hasAttribute("collapsed")).toBe(true);
+      watch.setAttribute("video-id", "y");
+      // YouTube reuses the frame and supplies the new video's own initial state.
+      chat.polymerController.collapsed = false;
+      chat.removeAttribute("collapsed");
+      update(true, "navigate", "y");
+      expect(chat.hasAttribute("collapsed")).toBe(true);
+      update(false, "state", "y");
+      expect(chat.hasAttribute("collapsed")).toBe(false);
+      expect(changeChat.mock.calls.map(([action]) => action.setLiveChatCollapsedStateAction.collapsed)).toEqual([
+        true, false, true, true, false,
+      ]);
+    } finally {
+      NS.hooks.youtube.stop({ document, url: "https://www.youtube.com/watch?v=y" });
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("collapses an empty full-bleed shell and keeps a newly opened transcript accessible", () => {
+    const hidden = render(NS, "youtube", "youtube-theater-chat.html", ["hideChat"], { runJs: false });
+    const shell = document.getElementById("panels-full-bleed-container");
+    const chat = document.getElementById("chat-container");
+    chat.remove();
+    const transcript = shell.querySelector("[target-id]");
+    const clicked = ready(transcript.querySelector("button"));
+    NS.hooks.youtube.update(ctx());
+    expect(hidden(shell)).toBe(true);
+    expect(document.getElementById("full-bleed-container").hasAttribute(RECLAIM)).toBe(true);
+
+    transcript.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
+    shell.prepend(chat);
+    NS.hooks.youtube.update(ctx({ reason: "mutation" }));
+    expect(hidden(chat)).toBe(true);
+    expect(hidden(transcript)).toBe(false);
+    expect(document.getElementById("full-bleed-container").hasAttribute(RECLAIM)).toBe(false);
+    expect(clicked).not.toHaveBeenCalled();
+  });
+
+  it("preserves the standard sidebar when it contains a playlist or visible recommendations", () => {
+    const hidden = render(NS, "youtube", "youtube-watch.html", ["hideChat"], { runJs: false });
+    const secondary = document.getElementById("secondary");
+    NS.hooks.youtube.update(ctx({}, { hideRecommendations: false }));
+    expect(hidden(document.getElementById("chat-container"))).toBe(true);
+    expect(hidden(document.getElementById("related"))).toBe(false);
+    secondary.insertAdjacentHTML("beforeend", '<ytd-playlist-panel-renderer id="playlist"></ytd-playlist-panel-renderer>');
+    NS.hooks.youtube.update(ctx());
+    expect(hidden(document.getElementById("playlist"))).toBe(false);
+  });
+
+  it("finds an iframe header loaded late and closes chat again after SPA navigation", async () => {
+    vi.useFakeTimers();
+    mountFixture("youtube-watch.html");
+    const watch = document.querySelector("ytd-watch-flexy");
+    const frame = document.getElementById("chatframe");
+    document.getElementById("show-hide-button").hidden = true;
+    watch.setAttribute("video-id", "x");
+    let url = "https://www.youtube.com/watch?v=x";
+    const runtime = NS.createContentRuntime(NS.getPlatform("youtube"), NS.hooks.youtube, { document, getUrl: () => url });
+    runtime.start();
+    try {
+      runtime.setState(NS.defaultState());
+      frame.contentDocument.body.innerHTML = '<yt-live-chat-header-renderer><div id="close-button"><button>Fermer</button></div></yt-live-chat-header-renderer>';
+      const clicked = ready(frame.contentDocument.querySelector("button"));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(clicked).toHaveBeenCalledTimes(1);
+
+      url = "https://www.youtube.com/watch?v=y";
+      document.dispatchEvent(new Event("yt-navigate-finish"));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(clicked).toHaveBeenCalledTimes(1);
+      watch.setAttribute("video-id", "y");
+      await vi.advanceTimersByTimeAsync(200);
+      expect(clicked).toHaveBeenCalledTimes(2);
+    } finally {
+      runtime.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it("restores chat when a native close finishes after protection is switched off", async () => {
+    vi.useFakeTimers();
+    mountFixture("youtube-watch.html");
+    const chat = document.getElementById("chat");
+    const close = chat.querySelector("#show-hide-button button");
+    ready(close);
+    close.addEventListener("click", () => {
+      if (chat.hasAttribute("collapsed")) chat.removeAttribute("collapsed");
+      else setTimeout(() => chat.setAttribute("collapsed", ""), 500);
+    });
+    const runtime = NS.createContentRuntime(NS.getPlatform("youtube"), NS.hooks.youtube, {
+      document, getUrl: () => "https://www.youtube.com/watch?v=x",
+    });
+    runtime.start();
+    try {
+      const state = NS.defaultState();
+      runtime.setState(state);
+      expect(chat.hasAttribute("data-ns-chat-hidden")).toBe(true);
+      await vi.advanceTimersByTimeAsync(120);
+      runtime.setState({ ...state, active: false });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(chat.hasAttribute("collapsed")).toBe(false);
+      expect(chat.hasAttribute("data-ns-chat-hidden")).toBe(false);
+    } finally {
+      runtime.stop();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("YouTube inline thumbnail playback", () => {
+  it("hides dynamically inserted seek targets and previews, then restores the controls", () => {
+    const hidden = render(NS, "youtube", "youtube-watch.html", ["hideThumbnailDurations"], { runJs: false });
+    const mainProgress = document.querySelector("#movie_player .ytp-progress-bar");
+    document.body.insertAdjacentHTML("beforeend", `
+      <div class="ytp-inline-preview-mode">
+        <video></video>
+        <div class="ytp-time-display">0:10 / 1:02</div>
+        <input type="range" aria-label="Seek">
+        <div class="ytp-tooltip-progress-bar-style">0:30</div>
+        <div class="ytp-volume-panel" role="slider" tabindex="0"></div>
+      </div>`);
+    const preview = document.querySelector(".ytp-inline-preview-mode");
+    const [video, time, seek, tooltip, volume] = preview.children;
+    expect([mainProgress, video, time, seek, tooltip, volume].map(hidden)).toEqual([false, false, true, true, true, false]);
+    setHtmlClasses([]);
+    expect([time, seek, tooltip].some(hidden)).toBe(false);
+  });
+
+  it("tracks standalone countdowns while leaving preview playback, captions and other clocks alone", () => {
+    const hidden = render(NS, "youtube", "youtube-home.html", ["hideWatchProgress"]);
+    const countdown = document.getElementById("preview-countdown");
+    const preview = document.getElementById("inline-preview-player");
+    const scrim = preview.querySelector(".ytp-inline-preview-scrim");
+    const update = (opts) => NS.hooks.youtube.update(ctx({ reason: "mutation" }, opts));
+    const marker = "data-ns-preview-countdown";
+    const countdownText = countdown.firstElementChild.firstChild;
+    expect(countdown.hasAttribute(marker)).toBe(true);
+    expect(hidden(countdown)).toBe(true);
+    expect(hidden(scrim)).toBe(true);
+    countdownText.data = "43:14";
+    preview.insertAdjacentHTML("beforeend", `
+      <div class="ytp-caption-window-container"><span data-keep>43:15</span></div>
+      <button data-keep>43:15</button>
+      <div id="new-clock">43<span>:</span>13</div>`);
+    document.body.insertAdjacentHTML("beforeend", "<span data-keep>43:15</span>");
+    const newClock = preview.querySelector("#new-clock");
+    update();
+    expect(hidden(countdown)).toBe(true);
+    expect(hidden(newClock)).toBe(true);
+    for (const el of document.querySelectorAll("[data-keep], #inline-preview-player video")) {
+      expect(el.hasAttribute(marker)).toBe(false);
+      expect(hidden(el)).toBe(false);
+    }
+
+    newClock.textContent = "LIVE";
+    update();
+    expect(newClock.hasAttribute(marker)).toBe(false);
+    NS.hooks.youtube.update(ctx({ active: false }));
+    setHtmlClasses([]);
+    expect(countdown.hasAttribute(marker)).toBe(false);
+    expect(hidden(countdown)).toBe(false);
+    expect(hidden(scrim)).toBe(false);
+    expect(hidden(preview.querySelector(".ytp-progress-bar-container"))).toBe(false);
+  });
+
+  it("blocks seek shortcuts only in a protected inline player", () => {
+    mountFixture("youtube-home.html");
+    const preview = document.getElementById("inline-preview-player");
+    const keys = vi.fn();
+    document.addEventListener("keydown", keys);
+    const keydown = (target, key) => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    try {
+      NS.hooks.youtube.update(ctx());
+      for (const key of ["ArrowLeft", "l", "Home", "8"]) expect(keydown(preview, key)).toBe(false);
+      expect(keys).not.toHaveBeenCalled();
+      expect(keydown(preview, "m")).toBe(true);
+      expect(keydown(document.body, "ArrowRight")).toBe(true);
+      NS.hooks.youtube.update(ctx({ active: false }));
+      expect(keydown(preview, "ArrowRight")).toBe(true);
+      expect(keys).toHaveBeenCalledTimes(3);
+    } finally {
+      document.removeEventListener("keydown", keys);
+    }
   });
 });
 

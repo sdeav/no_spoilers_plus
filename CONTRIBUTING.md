@@ -1,4 +1,4 @@
-# Contributing to No Spoilers
+# Contributing to No Spoilers+
 
 Thanks for considering a contribution. This document covers how to set the project up, how it is built, what the code is expected to look like and how to get a change merged.
 
@@ -21,11 +21,11 @@ You need Node.js as required by the `engines` field in `package.json` (22.22.2 o
 npm ci
 npm run build      # dist/firefox and dist/chrome
 npm test           # unit tests (vitest + jsdom)
-npm run lint       # web-ext lint on dist/firefox
-npm run package    # build and zip both browsers into dist/
+npm run lint       # ordinary Gecko lint flags the privileged manifest key
+npm run package    # build the local ZIP and unsigned XPI archives
 ```
 
-Load the build as described in the [README](README.md#manually-latest-build-or-development).
+Load the build as described in the [README](README.md#installation).
 After a change, run `npm run build` and reload the extension
 (`about:debugging` → *Reload* in Firefox, the reload icon on
 `chrome://extensions` in Chrome).
@@ -40,8 +40,7 @@ After a change, run `npm run build` and reload the extension
 
 ## Architecture
 
-There is no bundler: what ships is the source, which keeps store reviews
-simple (no source upload needed on AMO). All scripts are classic scripts that
+There is no bundler. The packages contain readable source. All scripts are classic scripts that
 share the `globalThis.NoSpoiler` namespace, because MV3 content scripts cannot
 be ES modules. The build copies `src/`, generates one manifest per browser and
 `core/platforms.generated.js` from the `platform.json` files.
@@ -52,6 +51,7 @@ Browser differences are handled in `scripts/build.mjs`:
 |---|---|---|
 | Background | `background.scripts` (event page) | `background.service_worker` |
 | `browser_specific_settings` | Gecko ID, minimum version, data collection | removed |
+| Native PiP | Bundled WebExtension Experiment | Website controls only |
 | Shortcut | `Ctrl+Alt+U` | `Alt+Shift+U` (Chrome rejects `Ctrl+Alt`) |
 
 At runtime `NoSpoiler.api` is `browser` in Firefox and `chrome` in Chrome;
@@ -250,18 +250,7 @@ Write issues, pull request descriptions and replies to review comments yourself.
 
 ## Release process
 
-For maintainers.
-
-1. Bump `version` in `package.json` (`npm version <x.y.z> --no-git-tag-version`).
-2. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new heading
-   `## [x.y.z] - YYYY-MM-DD`.
-3. Merge to `master`.
-4. Tag the merge commit `vx.y.z` and push the tag. The release workflow runs
-   the tests, builds both zips, creates a GitHub release with the changelog
-   section as notes and, if the store secrets are set, submits the version to
-   addons.mozilla.org and the Chrome Web Store.
-5. Without the secrets, upload the zips by hand. Both are described in
-   [docs/STORE.md](docs/STORE.md).
+For maintainers preparing a new version, update the package version and finalize the changelog at release time. Keep the Gecko ID stable. Build with `npm run package` and verify the archives with `unzip -t`. See [distribution](docs/STORE.md) for the privileged signing requirement and instructions for a future Chrome listing.
 
 ## Security
 

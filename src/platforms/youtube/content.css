@@ -86,11 +86,28 @@ html.ns-on.ns-youtube-hideRecommendations .ytp-suggestion-set {
   display: none !important;
 }
 
-/* Watch page: live chat and chat replay */
-html.ns-on.ns-youtube-hideChat ytd-live-chat-frame#chat,
-html.ns-on.ns-youtube-hideChat ytd-watch-flexy #chat-container,
-html.ns-on.ns-youtube-hideChat ytd-watch-flexy #chat {
+/* Watch page: remove the chat shell and reclaim its track if it was the only panel. */
+html.ns-on.ns-youtube-hideChat [data-ns-chat-hidden] {
   display: none !important;
+}
+
+html.ns-on.ns-youtube-hideChat [data-ns-chat-reclaim] {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+html.ns-on.ns-youtube-hideChat [data-ns-chat-reclaim] > :is(#player-full-bleed-container, #primary) {
+  flex: 1 1 100% !important;
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Fixed-panel layouts can reserve chat padding inside the reclaimed track. */
+html.ns-on.ns-youtube-hideChat #full-bleed-container[data-ns-chat-reclaim],
+html.ns-on.ns-youtube-hideChat #full-bleed-container[data-ns-chat-reclaim] > #player-full-bleed-container,
+html.ns-on.ns-youtube-hideChat #full-bleed-container[data-ns-chat-reclaim] > #player-full-bleed-container
+  :is(#player, #ytd-player, #player-container, #player-container-outer, #player-container-inner, #movie_player) {
+  padding-right: 0 !important;
 }
 
 /*
@@ -109,6 +126,23 @@ html.ns-on.ns-youtube-hideThumbnailDurations ytd-thumbnail [data-ns-duration] {
 html.ns-on.ns-youtube-hideWatchProgress ytd-thumbnail-overlay-resume-playback-renderer,
 html.ns-on.ns-youtube-hideWatchProgress yt-thumbnail-overlay-progress-bar-view-model,
 html.ns-on.ns-youtube-hideWatchProgress .ytThumbnailOverlayProgressBarHost {
+  display: none !important;
+}
+
+/* Inline playback has its own controls, sometimes mounted outside the thumbnail. */
+html.ns-on:is(.ns-youtube-hideThumbnailDurations, .ns-youtube-hideWatchProgress) [data-ns-preview-countdown],
+html.ns-on:is(.ns-youtube-hideThumbnailDurations, .ns-youtube-hideWatchProgress)
+  :is(ytd-video-preview, ytd-thumbnail-overlay-inline-playback-renderer, #inline-preview-player, .ytp-inline-preview-mode, .ytp-inline-preview-ui)
+  :is(.ytp-time-display, .ytp-time-wrapper, .ytp-time-contents, .ytp-time-current, .ytp-time-duration, .ytp-time-separator, .ytp-inline-preview-scrim),
+html.ns-on:is(.ns-youtube-hideThumbnailDurations, .ns-youtube-hideWatchProgress, .ns-youtube-hideProgressBar)
+  :is(ytd-video-preview, ytd-thumbnail-overlay-inline-playback-renderer, #inline-preview-player, .ytp-inline-preview-mode, .ytp-inline-preview-ui)
+  :is(.ytp-progress-bar-container, .ytp-progress-bar, .ytp-progress-bar-padding, .ytp-chapter-container,
+      .ytp-heat-map-container, .ytp-scrubber-container, .ytp-scrubber-button,
+      yt-player-progress-bar, .ytPlayerProgressBarHost, #progress-bar, .ytp-tooltip.ytp-preview,
+      .ytp-tooltip-progress-bar-style, .ytp-storyboard-framepreview),
+html.ns-on:is(.ns-youtube-hideThumbnailDurations, .ns-youtube-hideWatchProgress, .ns-youtube-hideProgressBar)
+  :is(ytd-video-preview, ytd-thumbnail-overlay-inline-playback-renderer, #inline-preview-player, .ytp-inline-preview-mode, .ytp-inline-preview-ui)
+  :is([role="slider"], input[type="range"]):not(.ytp-volume-panel, .ytp-volume-slider, .ytp-volume-area *) {
   display: none !important;
 }
 

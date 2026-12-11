@@ -50,7 +50,7 @@
   ui.masterToggle = function (state) {
     return ui.toggle({
       id: "master",
-      label: state.active ? "Protection on" : "Protection off",
+      label: "Spoiler protection",
       checked: state.active,
       strong: true,
       onChange: (v) => NS.setActive(v),
@@ -62,6 +62,38 @@
     if (sec >= 3600 && sec % 3600 === 0) return `${sec / 3600} h`;
     if (sec >= 60 && sec % 60 === 0) return `${sec / 60} min`;
     return `${sec} s`;
+  };
+
+  ui.pipToggle = function (id, label, status) {
+    const toggle = ui.toggle({
+      id,
+      label,
+      disabled: true,
+      onChange: async (value) => {
+        input.disabled = true;
+        status.textContent = "";
+        try {
+          await api.pipEnhancer.updateSettings({ [id]: value });
+        } catch (error) {
+          input.checked = !value;
+          status.textContent = error.message;
+        } finally {
+          input.disabled = false;
+        }
+      },
+    });
+    const input = toggle.querySelector("input");
+    toggle.classList.remove("is-disabled");
+    return toggle;
+  };
+
+  ui.watchPiP = async function (render, status) {
+    try {
+      api.pipEnhancer.onSettingsChanged.addListener(render);
+      render(await api.pipEnhancer.getSettings());
+    } catch (error) {
+      status.textContent = `Could not load PiP settings. ${error.message}`;
+    }
   };
 
   /**
@@ -121,7 +153,7 @@
     return h(
       "div",
       { class: "ns-access" },
-      h("p", {}, `No Spoilers needs access to ${host} to work there.`),
+      h("p", {}, `No Spoilers+ needs access to ${host} to work there.`),
       h(
         "button",
         {

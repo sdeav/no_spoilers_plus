@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>No Spoilers settings</title>
+    <title>No Spoilers+ settings</title>
     <link rel="icon" href="../icons/on-32.png" />
     <link rel="stylesheet" href="../ui/ui.css" />
     <link rel="stylesheet" href="options.css" />
@@ -12,29 +12,56 @@
   <body class="ns-options">
     <header class="ns-header">
       <img src="../icons/on-48.png" alt="" width="32" height="32" />
-      <h1>No Spoilers</h1>
-      <div id="master"></div>
+      <h1>No Spoilers+</h1>
     </header>
 
     <section class="ns-card ns-welcome" id="welcome" hidden>
-      <h2>Welcome to No Spoilers</h2>
+      <h2>Welcome to No Spoilers+</h2>
       <p>
-        Choose the sites you want to use it on: click <strong>Allow access</strong> in the section of each site below.
-        You can change this any time here or in the toolbar popup. No Spoilers only runs on the sites you allow.
+        Grant access below to use spoiler protection on YouTube, Twitch or Kick. You can also grant access from the toolbar popup.
       </p>
     </section>
 
-    <section class="ns-card" aria-labelledby="shortcut-heading">
-      <h2 id="shortcut-heading">Keyboard shortcut</h2>
-      <p class="ns-muted">Switches protection on and off.</p>
-      <div id="shortcut"></div>
-    </section>
+    <main>
+      <section aria-labelledby="protection-heading">
+        <h2 class="ns-settings-heading" id="protection-heading">Spoiler protection</h2>
+        <div class="ns-card">
+          <div id="master"></div>
+          <div id="native-spoiler" hidden></div>
+          <p role="status" class="ns-muted" id="native-status" hidden></p>
+        </div>
+        <div class="ns-card">
+          <h3>Keyboard shortcut</h3>
+          <p class="ns-muted">Switches spoiler protection on and off.</p>
+          <div id="shortcut"></div>
+        </div>
+        <div id="site-settings"></div>
+      </section>
 
-    <main id="content"></main>
+      <section id="pip-settings" aria-labelledby="pip-heading" hidden>
+        <h2 class="ns-settings-heading" id="pip-heading">Enhanced PiP controls</h2>
+        <div class="ns-card">
+          <div id="enhanced-seek"></div>
+          <form id="seek-settings">
+            <fieldset class="ns-group" id="seek-fields" disabled>
+              <legend>Seek intervals (seconds)</legend>
+              <p class="ns-muted">Enter one to three distinct positive whole seconds. Leave unused fields blank.</p>
+              <div class="ns-row ns-seek-inputs">
+                <label>Interval 1 <input class="ns-input" type="number" min="1" step="1" /></label>
+                <label>Interval 2 <input class="ns-input" type="number" min="1" step="1" /></label>
+                <label>Interval 3 <input class="ns-input" type="number" min="1" step="1" /></label>
+              </div>
+              <button type="submit" class="ns-button">Save intervals</button>
+            </fieldset>
+            <p role="status" class="ns-muted" id="seek-status"></p>
+          </form>
+        </div>
+      </section>
+    </main>
 
     <footer class="ns-footer ns-muted">
       <span id="version"></span>
-      <a href="https://github.com/0skater0/no-spoiler" target="_blank" rel="noopener">Source and issues</a>
+      <a href="https://github.com/0skater0/no-spoiler" target="_blank" rel="noopener">Original No Spoilers by 0skater0</a>
     </footer>
 
     <script src="../core/api.js"></script>

@@ -3,3 +3,8 @@ dist/
 coverage/
 .vscode/
 .idea/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log

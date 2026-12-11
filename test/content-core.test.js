@@ -165,4 +165,23 @@ describe("startContent", () => {
     NS.contentRuntime.stop();
     window.history.replaceState(null, "", original);
   });
+
+  it("cleans up its storage listener and ignores a settings read that finishes after stop", async () => {
+    vi.spyOn(NS, "platformForUrl").mockReturnValue(NS.getPlatform("youtube"));
+    const removeListener = vi.spyOn(NS.api.storage.onChanged, "removeListener");
+    let finishRead;
+    const readState = vi.spyOn(NS, "readState").mockImplementation(() => new Promise((resolve) => {
+      finishRead = resolve;
+    }));
+    NS.startContent();
+    expect(document.documentElement.classList.contains("ns-on")).toBe(true);
+    NS.contentRuntime.stop();
+    finishRead(NS.defaultState());
+    await NS.setActive(false);
+    await flush();
+
+    expect(removeListener).toHaveBeenCalledOnce();
+    expect(readState).toHaveBeenCalledOnce();
+    expect(document.documentElement.classList.contains("ns-on")).toBe(false);
+  });
 });

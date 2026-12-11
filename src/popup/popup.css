@@ -1,6 +1,6 @@
 /* Browsers cap popups at 800 x 600 px. */
 body.ns-popup {
-  width: 440px;
+  width: 320px;
   max-height: 600px;
   margin: 0;
   font-size: 15px;
@@ -12,4 +12,16 @@ body.ns-popup {
 
 .ns-popup .ns-toggle {
   padding: 6px 0;
+}
+
+.ns-popup .ns-popup-group,
+.ns-popup #pip {
+  border-top: 1px solid var(--ns-border);
+  padding-top: 4px;
+  margin-top: 4px;
+}
+
+.ns-popup #interval-summary,
+.ns-popup #pip-status {
+  margin: 0;
 }

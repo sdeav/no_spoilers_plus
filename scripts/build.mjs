@@ -1,6 +1,6 @@
 // Builds dist/firefox and dist/chrome from src/.
 // Usage: node scripts/build.mjs [firefox|chrome]...
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_FILES, discoverPlatforms, generateRegistrySource, joinLabels } from "./lib/platforms.mjs";
@@ -9,10 +9,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "src");
 export const BROWSERS = ["firefox", "chrome"];
 
-export const GECKO_ID = "{d27fe5e6-f507-492e-b030-1a17debff539}";
-export const MIN_FIREFOX = "140.0";
+export const GECKO_ID = "no-spoilers-plus@local.invalid";
+export const MIN_FIREFOX = "156.0";
 export const MIN_CHROME = "120";
 export const CHROME_SHORTCUT = { default: "Alt+Shift+U", mac: "Command+Shift+U" };
+
+export function shipsSourceFile(browser, file) {
+  const folder = file.split(path.sep)[0];
+  // platform.json is compiled into the generated registry.
+  return path.basename(file) !== "platform.json" &&
+    !file.split(path.sep).some((part) => part.startsWith(".")) &&
+    (browser === "firefox" || folder !== "experiment");
+}
 
 function description(platforms) {
   const list = joinLabels(platforms.map((p) => p.label), "and");
@@ -46,6 +54,12 @@ export function createManifest(browser, { base, version, platforms }) {
 
   if (browser === "firefox") {
     m.background = { scripts: BACKGROUND_FILES };
+    m.experiment_apis = {
+      pipEnhancer: {
+        schema: "experiment/schema.json",
+        parent: { scopes: ["addon_parent"], paths: [["pipEnhancer"]], script: "experiment/parent.js" },
+      },
+    };
     m.browser_specific_settings = {
       gecko: {
         id: GECKO_ID,
@@ -71,13 +85,12 @@ export async function build(browser, outRoot = path.join(ROOT, "dist")) {
   const platforms = await discoverPlatforms(SRC);
   const out = path.join(outRoot, browser);
 
-  await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   await cp(SRC, out, {
     recursive: true,
-    // platform.json is compiled into core/platforms.generated.js
-    filter: (src) => path.basename(src) !== "platform.json",
+    filter: (src) => shipsSourceFile(browser, path.relative(SRC, src)),
   });
+  await cp(path.join(ROOT, "LICENSE"), path.join(out, "LICENSE"));
 
   await writeFile(path.join(out, "core", "platforms.generated.js"), generateRegistrySource(platforms));
 

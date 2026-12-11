@@ -4,6 +4,22 @@ All notable changes to this extension go here. The format is based on [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+
+- No Spoilers+ adds independent, configurable native PiP seek controls on Firefox and Zen builds with WebExtension Experiment support. Native PiP timeline and timestamp protection follows the master switch when enabled.
+
+### Changed
+
+- The Firefox and Zen build now includes an unsigned XPI for compatible local installations.
+- The toolbar popup shows the protection and PiP switches and a seek-interval summary. All settings contains the detailed website and PiP controls.
+- Removed the manual YouTube chat reveal button, which could leave a black overlay.
+
+### Fixed
+
+- Existing YouTube script registrations refresh when the extension updates.
+- YouTube live chat protection releases the reserved sidebar space and updates the player layout when toggled.
+- YouTube hover previews keep playing with their timeline, timestamps, countdown badge and its background, and seeking hidden when thumbnail spoiler protection is on.
+
 ## [1.3.0] - 2026-11-18
 
 ### Added
